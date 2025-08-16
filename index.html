@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>บันทึกหวยลูกค้า</title>
+
+  <style>
+    body { font-family: "Tahoma"; padding: 20px; background: #f9f9f9; }
+    h2 { color: #333; }
+    input, button { padding: 5px; margin: 5px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    th { background: #eee; }
+    tr.duplicate td { background: #ffdddd; } /* ไฮไลต์สีแดงถ้าเลขซ้ำ */
+    #total { margin-top: 15px; font-weight: bold; font-size: 16px; }
+  </style>
+
+  
+</head>
+<body>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <h2>📑 ระบบบันทึกหวยลูกค้า</h2>
+
+  <label>ชื่อลูกค้า: <input type="text" id="customer"></label>
+  <label>เลข: <input type="text" id="number" maxlength="2"></label>
+  <label>จำนวนเงิน: <input type="number" id="amount"></label>
+  <button onclick="addLotto()">➕ บันทึก</button>
+  <button onclick="exportExcel()">📤 Export Excel</button>
+  <button onclick="clearAll()">🗑️ ล้างข้อมูลทั้งหมด</button>
+
+  <table id="lottoTable">
+    <thead>
+      <tr>
+        <th>ชื่อลูกค้า</th>
+        <th>เลข</th>
+        <th>จำนวนเงิน</th>
+        <th>วันเวลา</th>
+        <th>ลบ</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div id="total">ยอดรวมทั้งหมด: 0 บาท</div>
+
+  <script>
+    let lottoData = JSON.parse(localStorage.getItem("lottoData")) || [];
+
+  function renderTable() {
+    const tbody = document.querySelector("#lottoTable tbody");
+    tbody.innerHTML = "";
+    let total = 0;
+
+    lottoData.forEach((item, index) => {
+      const tr = document.createElement("tr");
+
+      // ตรวจเลขซ้ำ
+      const isDuplicate = lottoData.some((d, i) => d.number === item.number && i !== index);
+      if (isDuplicate) tr.classList.add("duplicate");
+
+      tr.innerHTML = `
+        <td>${item.customer}</td>
+        <td>${item.number}</td>
+        <td>${item.amount}</td>
+        <td>${item.date}</td>
+        <td><button onclick="deleteRow(${index})">❌</button></td>
+      `;
+      tbody.appendChild(tr);
+
+      total += parseFloat(item.amount);
+    });
+
+    document.getElementById("total").innerText = "ยอดรวมทั้งหมด: " + total.toLocaleString() + " บาท";
+  }
+
+  function addLotto() {
+    const customer = document.getElementById("customer").value.trim();
+    const number = document.getElementById("number").value.trim();
+    const amount = parseFloat(document.getElementById("amount").value);
+
+    if (!customer || !number || isNaN(amount)) {
+      alert("กรุณากรอกข้อมูลให้ครบ");
+      return;
+    }
+
+    const now = new Date();
+    const date = now.toLocaleString("th-TH");
+
+    lottoData.push({ customer, number, amount, date });
+    localStorage.setItem("lottoData", JSON.stringify(lottoData));
+
+    document.getElementById("customer").value = "";
+    document.getElementById("number").value = "";
+    document.getElementById("amount").value = "";
+
+    renderTable();
+  }
+
+  function deleteRow(index) {
+    lottoData.splice(index, 1);
+    localStorage.setItem("lottoData", JSON.stringify(lottoData));
+    renderTable();
+  }
+
+  function clearAll() {
+    if (confirm("คุณแน่ใจว่าต้องการลบข้อมูลทั้งหมด?")) {
+      lottoData = [];
+      localStorage.removeItem("lottoData");
+      renderTable();
+    }
+  }
+
+  function exportExcel() {
+    if (lottoData.length === 0) {
+      alert("ไม่มีข้อมูลสำหรับส่งออก");
+      return;
+    }
+    const ws = XLSX.utils.json_to_sheet(lottoData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Lotto Data");
+    XLSX.writeFile(wb, "บันทึกหวย.xlsx");
+  }
+
+  renderTable();
+  </script>
+</body>
+</html>
